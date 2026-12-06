@@ -10,7 +10,7 @@ What really excites me is the intersection of __AI__, __compilers__, and __cyber
 
 I currently work at [Google](https://about.google/) as a Senior Software Engineer, having joined through Google's acquisition of Wiz.
 
-### Work expirenece
+### Work experience
 
 #### __Senior Software Engineer__ | [Google](https://about.google/) | June 2026 - Present
 Joined Google through the acquisition of [Wiz](https://www.wiz.io/). Continuing the same role: backend engineering, mostly Go Lang, AWS and Azure.
