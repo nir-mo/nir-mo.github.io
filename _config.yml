@@ -50,6 +50,7 @@ social:
 
 header_pages:
   - publications.markdown
+  - side_projects.markdown
   - about.markdown
 
 # Exclude from processing.
