@@ -8,12 +8,17 @@ I'm a naturally curious software developer with a deep passion for understanding
 
 What really excites me is the intersection of __AI__, __compilers__, and __cyber security__. I love exploring the fascinating connections between these fields and discovering innovative solutions. As a clean code enthusiast, I take pride in my ability to independently plan and execute projects from start to finish.
 
-I currently work at [Wiz](https://www.wiz.io/) as a Senior Software Engineer.
+I currently work at [Google](https://about.google/) as a Senior Software Engineer, having joined through Google's acquisition of Wiz.
 
 ### Work expirenece
 
-#### __Senior Software Engineer__ | [Wiz](https://www.wiz.io/) | December 2024 - Present
-Backend engineering, mostly Go Lang, AWS and Azure. 
+#### __Senior Software Engineer__ | [Google](https://about.google/) | June 2026 - Present
+Joined Google through the acquisition of [Wiz](https://www.wiz.io/). Continuing the same role: backend engineering, mostly Go Lang, AWS and Azure.
+
+__Skills__: Go · RDS · Python · Backend Development · K8s · GQL
+
+#### __Senior Software Engineer__ | [Wiz](https://www.wiz.io/) | December 2024 - June 2026
+Backend engineering, mostly Go Lang, AWS and Azure.
 
 __Skills__: Go · RDS · Python · Backend Development · K8s · GQL
 
