@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>One Day As… · יום אחד בתור…</title>
+<style>
+  :root {
+    --wa-dark: #075E54; --wa-green: #25D366; --wa-teal: #128C7E;
+    --bg: #ECE5DD; --in-bubble: #fff; --out-bubble: #DCF8C6;
+    --ink: #111b21; --ink-2: #667781;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; background: #d1d7db; color: var(--ink); }
+  #app { max-width: 1000px; margin: 0 auto; height: 100dvh; display: flex; flex-direction: column; background: var(--bg); box-shadow: 0 0 20px rgba(0,0,0,.15); }
+  .screen { flex: 1; display: none; flex-direction: column; min-height: 0; }
+  .screen.on { display: flex; }
+
+  /* ---- picker ---- */
+  #pick { background: var(--wa-dark); color: #fff; padding: 24px; overflow-y: auto; }
+  #lang { float: inline-end; border: 1px solid #a8d5cf; background: none; color: #a8d5cf; border-radius: 16px; padding: 5px 14px; font: inherit; font-size: 13px; cursor: pointer; }
+  #pick h1 { font-size: 28px; margin-bottom: 4px; }
+  #pick .sub { color: #a8d5cf; margin-bottom: 24px; }
+  .persona { background: #fff; color: var(--ink); border-radius: 12px; padding: 16px; margin-bottom: 12px; display: flex; gap: 14px; align-items: center; cursor: pointer; border: none; width: 100%; max-width: 480px; text-align: start; font: inherit; }
+  .persona .face { font-size: 36px; }
+  .persona .who { font-weight: 700; }
+  .persona .bio { color: var(--ink-2); font-size: 13px; margin-top: 2px; }
+  .persona.locked { opacity: .55; cursor: default; }
+  .persona:not(.locked):hover { outline: 3px solid var(--wa-green); }
+
+  /* ---- top bar ---- */
+  header { background: var(--wa-dark); color: #fff; padding: 10px 14px; display: flex; align-items: center; gap: 10px; }
+  header .face { font-size: 26px; }
+  header .name { font-weight: 700; }
+  header .clock { margin-inline-start: auto; font-variant-numeric: tabular-nums; background: rgba(255,255,255,.15); padding: 4px 10px; border-radius: 12px; font-size: 14px; }
+  #statbar { display: flex; gap: 8px; padding: 6px 10px; background: #f0f2f5; border-bottom: 1px solid #d1d7db; }
+  .mini { flex: 1; text-align: center; font-size: 11px; color: var(--ink); white-space: nowrap; overflow: hidden; }
+  .mini .track { height: 5px; background: #d1d7db; border-radius: 3px; overflow: hidden; margin-top: 2px; }
+  .mini .fill { height: 100%; background: var(--wa-teal); border-radius: 3px; transition: width .5s; }
+
+  /* ---- split: chat list | conversation ---- */
+  .split { flex: 1; display: flex; min-height: 0; }
+  #list { width: 340px; min-width: 260px; border-inline-end: 1px solid #d1d7db; background: #fff; overflow-y: auto; }
+  .chat-item { display: flex; gap: 12px; padding: 10px 14px; border-bottom: 1px solid #f0f2f5; cursor: pointer; align-items: center; }
+  .chat-item:hover, .chat-item.open { background: #f0f2f5; }
+  .chat-item .av { width: 46px; height: 46px; border-radius: 50%; background: #e9edef; display: flex; align-items: center; justify-content: center; font-size: 24px; flex: none; }
+  .chat-item .mid { flex: 1; min-width: 0; }
+  .chat-item .cname { font-weight: 600; font-size: 15px; }
+  .chat-item .preview { color: var(--ink-2); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+  .chat-item .side { text-align: end; flex: none; }
+  .chat-item .ctime { font-size: 11px; color: var(--ink-2); }
+  .chat-item.hasunread .ctime { color: var(--wa-green); font-weight: 700; }
+  .chat-item .badge { background: var(--wa-green); color: #fff; font-size: 11px; font-weight: 700; border-radius: 10px; min-width: 19px; height: 19px; display: inline-flex; align-items: center; justify-content: center; padding: 0 5px; margin-top: 3px; animation: pop .25s; }
+
+  #convo { flex: 1; display: flex; flex-direction: column; min-width: 0; background: var(--bg); }
+  #convo-head { background: #f0f2f5; border-bottom: 1px solid #d1d7db; padding: 8px 14px; display: flex; align-items: center; gap: 10px; min-height: 52px; }
+  #back { display: none; border: none; background: none; font-size: 24px; cursor: pointer; color: var(--wa-teal); padding: 0 4px; }
+  #convo-head .av { width: 36px; height: 36px; border-radius: 50%; background: #e9edef; display: flex; align-items: center; justify-content: center; font-size: 20px; }
+  #convo-head .cname { font-weight: 700; }
+  #convo-head .csub { font-size: 12px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 60vw; }
+  #placeholder { flex: 1; display: flex; align-items: center; justify-content: center; color: var(--ink-2); font-size: 15px; text-align: center; padding: 20px; }
+  #feed { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .msg { max-width: 80%; padding: 8px 12px; border-radius: 10px; box-shadow: 0 1px 1px rgba(0,0,0,.1); font-size: 15px; line-height: 1.35; animation: pop .25s; }
+  @keyframes pop { from { transform: translateY(8px); opacity: 0; } }
+  .msg.in  { background: var(--in-bubble); align-self: flex-start; }
+  .msg.out { background: var(--out-bubble); align-self: flex-end; }
+  .msg .sender { font-weight: 700; font-size: 13px; color: var(--wa-teal); margin-bottom: 2px; }
+  .msg .time { font-size: 11px; color: var(--ink-2); text-align: end; margin-top: 2px; }
+  .note { align-self: center; background: #fdf3c7; color: #54451b; font-size: 12.5px; padding: 5px 12px; border-radius: 8px; max-width: 90%; text-align: center; animation: pop .25s; }
+  #footer { padding: 10px; background: #f0f2f5; display: flex; flex-direction: column; gap: 8px; }
+  .choice { border: 1.5px solid var(--wa-teal); background: #fff; color: var(--wa-dark); border-radius: 20px; padding: 10px 16px; font: inherit; font-size: 15px; cursor: pointer; text-align: start; }
+  .choice:hover { background: var(--out-bubble); }
+  .fake-input { background: #fff; border-radius: 20px; padding: 10px 16px; color: #8696a0; font-size: 15px; }
+  .dots { padding: 4px 2px; }
+  .dots i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #8696a0; margin: 0 1.5px; animation: blink 1.2s infinite; }
+  .dots i:nth-child(2) { animation-delay: .2s; }
+  .dots i:nth-child(3) { animation-delay: .4s; }
+  @keyframes blink { 0%, 60%, 100% { opacity: .25; } 30% { opacity: 1; } }
+  .preview .typ { color: var(--wa-green); font-style: italic; }
+
+  /* mobile: two screens */
+  @media (max-width: 700px) {
+    #list { width: 100%; border-inline-end: none; }
+    #convo { display: none; }
+    #game.in-chat #list { display: none; }
+    #game.in-chat #convo { display: flex; }
+    #back { display: block; }
+  }
+
+  /* ---- summary scoreboard ---- */
+  #end { background: var(--bg); padding: 24px; overflow-y: auto; }
+  #end h2 { font-size: 24px; }
+  #end .verdict { color: var(--ink-2); margin: 6px 0 20px; }
+  .board { background: #fff; border-radius: 12px; padding: 18px; box-shadow: 0 1px 2px rgba(0,0,0,.1); max-width: 560px; }
+  .row { display: grid; grid-template-columns: 130px 1fr 36px; align-items: center; gap: 10px; margin-bottom: 14px; font-size: 14px; }
+  .row:last-child { margin-bottom: 0; }
+  .row .track { height: 14px; background: #eef1f3; border-radius: 4px; }
+  .row .fill { height: 100%; background: var(--wa-teal); border-radius: 4px; width: 0; transition: width .8s ease; }
+  .row .val { font-variant-numeric: tabular-nums; font-weight: 700; text-align: end; }
+  .total { margin-top: 20px; font-size: 18px; }
+  .quips { margin: 14px 0 20px; color: var(--ink-2); font-size: 14px; line-height: 1.6; }
+  .again { background: var(--wa-green); border: none; color: #fff; font: inherit; font-weight: 700; padding: 12px 24px; border-radius: 24px; cursor: pointer; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="pick" class="screen on"></div>
+
+  <div id="game" class="screen">
+    <header>
+      <span class="face" id="h-face"></span><span class="name" id="h-name"></span>
+      <span class="clock" id="clock">07:00</span>
+    </header>
+    <div id="statbar"></div>
+    <div class="split">
+      <div id="list"></div>
+      <div id="convo">
+        <div id="convo-head"><button id="back" onclick="closeChat()">‹</button><span class="av" id="c-av"></span><span><div class="cname" id="c-name"></div><div class="csub" id="c-sub"></div></span></div>
+        <div id="placeholder"></div>
+        <div id="feed" style="display:none"></div>
+        <div id="footer" style="display:none"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="end" class="screen">
+    <h2 id="title"></h2>
+    <p class="verdict" id="verdict"></p>
+    <div class="board" id="board"></div>
+    <p class="total" id="total"></p>
+    <p class="quips" id="quips"></p>
+    <button class="again" onclick="location.reload()"></button>
+  </div>
+</div>
+
+<script>
+let L = "he";
+const tr = x => x[L];
+
+const T = {
+  en: { title:"One Day As…", sub:"Pick a life. Survive a day of real-life surprises. See what's left of you by 23:00.",
+    soon:"Coming soon", placeholder:"Your day is starting.<br>When a chat lights up — open it and decide.",
+    message:"Message", you:"You", typing:"typing…", score:"Day score:", weak:"Weak spot —", again:"Live another day", toggle:"עברית", back:"‹",
+    locked:[["👩‍💼","Rina, 29 — Startup CEO 🔒"],["👴","Zvi, 71 — Retired, bored 🔒"]] },
+  he: { title:"יום אחד בתור…", sub:"בוחרים חיים. שורדים יום של הפתעות מהחיים האמיתיים. נראה מה נשאר מכם עד 23:00.",
+    soon:"בקרוב", placeholder:"היום שלך מתחיל.<br>כשצ׳אט נדלק — פותחים אותו ומחליטים.",
+    message:"הודעה", you:"אתה", typing:"מקליד/ה…", score:"ציון היום:", weak:"נקודת תורפה —", again:"לחיות עוד יום", toggle:"English", back:"›",
+    locked:[["👩‍💼","רינה, 29 — מנכ״לית סטארטאפ 🔒"],["👴","צבי, 71 — פנסיונר משועמם 🔒"]] },
+};
+
+const STATS = {
+  career:   { emoji:"💼", label:{en:"Career",     he:"קריירה"} },
+  parenting:{ emoji:"🧸", label:{en:"Parenting",  he:"הורות"} },
+  love:     { emoji:"❤️", label:{en:"Love Life",  he:"זוגיות"} },
+  social:   { emoji:"🍻", label:{en:"Social Life",he:"חיי חברה"} },
+  sanity:   { emoji:"🧘", label:{en:"Sanity",     he:"שפיות"} },
+};
+
+const BEST = {
+  career:   [{en:"The Hustler", he:"חיית קריירה"}, {en:"…but HR has your home number now.", he:"…אבל למשאבי אנוש יש עכשיו את מספר הבית שלך."}],
+  parenting:[{en:"Super-Parent", he:"אבא־על"}, {en:"Your kids drew the family — you're in it, holding a phone.", he:"הילדים ציירו את המשפחה — אתה שם, מחזיק טלפון."}],
+  love:     [{en:"The Romantic", he:"הרומנטיקן"}, {en:"The couch remembers your shape fondly.", he:"הספה זוכרת את הצורה שלך בחיבה."}],
+  social:   [{en:"Legend of the Group Chat", he:"אגדת הקבוצות"}, {en:"Zero messages left on read.", he:"לא השארת אף אחד על ״נקרא״."}],
+  sanity:   [{en:"Zen Master", he:"מאסטר זן"}, {en:"The eye twitch stopped. For now.", he:"העווית בעין נעצרה. בינתיים."}],
+};
+const WORST = {
+  career:   {en:"💼 Career — HR would like a word.", he:"💼 קריירה — משאבי אנוש רוצים מילה."},
+  parenting:{en:"🧸 Parenting — your kids drew the family without you.", he:"🧸 הורות — הילדים ציירו את המשפחה בלעדיך."},
+  love:     {en:"❤️ Love Life — you're in a committed relationship with your phone.", he:"❤️ זוגיות — אתה במערכת יחסים יציבה עם הטלפון."},
+  social:   {en:"🍻 Social Life — left on read. By everyone. Including your mom.", he:"🍻 חיי חברה — נשארת על ״נקרא״. אצל כולם. כולל אמא."},
+  sanity:   {en:"🧘 Sanity — the eye twitch is permanent now.", he:"🧘 שפיות — העווית בעין כבר קבועה."},
+};
+
+/* ---- persona: add a new person = one more object in PERSONAS ---- */
+const NIR = {
+  face:"👨‍💻",
+  who: {en:"Nir, 38 — Tech Lead", he:"ניר, 38 — ראש צוות פיתוח"},
+  bio: {en:"Married, 2 kids · 14 WhatsApp groups · 3 unread from the kindergarten", he:"נשוי + 2 · 14 קבוצות וואטסאפ · 3 הודעות שלא נקראו מהגן"},
+  header:{en:"Nir's Day", he:"היום של ניר"},
+  chats: {
+    dana:    { name:{en:"Dana ❤️", he:"דנה ❤️"}, av:"👩" },
+    boss:    { name:{en:"Boss", he:"הבוס"}, av:"😠" },
+    teacher: { name:{en:"Miri (Kindergarten)", he:"מירי (הגן)"}, av:"👩‍🏫" },
+    poker:   { name:{en:"Poker Night 🃏", he:"ערב פוקר 🃏"}, av:"🃏" },
+    mom:     { name:{en:"Mom", he:"אמא"}, av:"👵" },
+    parents: { name:{en:"Gan Alon Parents 🧁", he:"הורים גן אלון 🧁"}, av:"🧒" },
+    dave:    { name:{en:"Dave (work)", he:"דייב (עבודה)"}, av:"🧔" },
+    yuval:   { name:{en:"Yuval 🧒", he:"יובל 🧒"}, av:"🧒" },
+    ron:     { name:{en:"Ron (neighbor)", he:"רון (שכן)"}, av:"🚗" },
+    school:  { name:{en:"School 3rd Grade 📚", he:"כיתה ג׳ 📚"}, av:"🏫",
+               flavor:[{en:"Teacher Orly: Test on Sunday!", he:"המורה אורלי: מבחן ביום ראשון!"}, {en:"Yesterday", he:"אתמול"}] },
+    family:  { name:{en:"Family Moshe 👨‍👩‍👦", he:"משפחת משה 👨‍👩‍👦"}, av:"👪",
+               flavor:[{en:"Uncle Shmulik: 👍👍", he:"דוד שמוליק: 👍👍"}, {en:"Yesterday", he:"אתמול"}] },
+    bldg:    { name:{en:"Building 12 🏢", he:"בניין 12 🏢"}, av:"🏢",
+               flavor:[{en:"Va'ad: elevator maintenance tomorrow", he:"ועד הבית: מחר טיפול במעלית"}, {en:"Monday", he:"יום שני"}] },
+  },
+  // o = [label, deltas, consequence]; who = sender shown inside group bubbles
+  events: [
+    { t:"07:10", chat:"dana", text:{en:"Early meeting for me — you're on kindergarten drop-off today 😘", he:"יש לי ישיבה מוקדמת — אתה על ההסעה לגן היום 😘"}, o:[
+      [{en:"On it 💪", he:"סגור 💪"}, {parenting:8, career:-5, love:5}, {en:"Drop-off done. Only one shoe was lost.", he:"ההורדה בגן הושלמה. אבדה רק נעל אחת."}],
+      [{en:"Can't — big demo at 9", he:"לא יכול — דמו גדול ב־9"}, {career:8, love:-10, parenting:-5}, {en:"She went. She will remember this.", he:"היא לקחה אותם. היא תזכור את זה."}],
+      [{en:"They can walk, builds character", he:"שילכו ברגל, זה מחשל"}, {sanity:5, parenting:-10, love:-8}, {en:"They're 4 and 6. They cannot.", he:"הם בני 4 ו־6. הם לא."}],
+      [{en:"Recruiting Rivka for one drop-off", he:"מגייס את רבקה להסעה אחת"}, {parenting:3, sanity:-4, love:-2}, {en:"Rivka came. Now she knows what your mornings look like. You will hear about it.", he:"רבקה באה. עכשיו היא יודעת איך נראה הבוקר שלכם. עוד תשמעו על זה."}]]},
+    { t:"08:45", chat:"boss", text:{en:"CEO wants YOUR demo moved to 09:15. Ready?", he:"המנכ״ל רוצה את הדמו שלך ב־09:15. מוכן?"}, o:[
+      [{en:"Born ready", he:"נולדתי מוכן"}, {career:10, sanity:-8}, {en:"Demo crashed once. You blamed the WiFi. It worked.", he:"הדמו קרס פעם אחת. האשמת את הוויי־פיי. זה עבד."}],
+      [{en:"Need until 11", he:"צריך עד 11"}, {career:-5, sanity:5}, {en:"He replied with a sigh you could hear through Slack.", he:"הוא ענה באנחה ששמעת דרך הסלאק."}],
+      [{en:"Let Dave present it", he:"שדייב יציג"}, {career:-10, social:5, sanity:8}, {en:"Dave now refers to it as 'his' project.", he:"דייב כבר קורא לזה ״הפרויקט שלו״."}]]},
+    { t:"10:05", chat:"teacher", text:{en:"Yuval has 38.5° fever 🤒 Someone needs to pick him up.", he:"ליובל יש 38.5 חום 🤒 צריך לבוא לאסוף אותו."}, o:[
+      [{en:"I'm coming", he:"אני בדרך"}, {parenting:12, career:-8}, {en:"He fell asleep on your shoulder in the car. Worth it.", he:"הוא נרדם לך על הכתף באוטו. היה שווה."}],
+      [{en:"Please call my wife", he:"תתקשרי לאשתי בבקשה"}, {career:5, parenting:-6, love:-8}, {en:"Dana answered. Mid-board-meeting.", he:"דנה ענתה. באמצע ישיבת דירקטוריון."}],
+      [{en:"He's fine, give him water", he:"הוא בסדר, תני לו מים"}, {parenting:-15, social:-5}, {en:"The teacher went quiet. The parents group did not.", he:"הגננת השתתקה. קבוצת ההורים לא."}]]},
+    { t:"11:30", chat:"poker", who:{en:"Ofer", he:"עופר"}, text:{en:"Tonight 21:00. You've bailed 4 times. IN or OUT?", he:"היום 21:00. הברזת 4 פעמים. בפנים או בחוץ?"},
+      pre:[{who:{en:"Sagi",he:"שגיא"}, text:{en:"POKER NIGHT TONIGHTTT 🔥", he:"ערב פוקר הערבבבב 🔥"}},
+           {who:{en:"Dudi",he:"דודי"}, text:{en:"Bringing the new chips set", he:"אני מביא את הצ׳יפים החדשים"}}],
+      post:[{who:{en:"Sagi",he:"שגיא"}, text:{en:"Beer's on me either way", he:"הבירה עליי בכל מקרה"}}],
+      r:[{who:{en:"Dudi",he:"דודי"}, text:{en:"YESSSS 🎉", he:"יששששש 🎉"}},
+         {who:{en:"Sagi",he:"שגיא"}, text:{en:"Bring the kids, they'll learn poker", he:"תביא את הילדים, שילמדו פוקר"}},
+         {who:{en:"Ofer",he:"עופר"}, text:{en:"Translation: no.", he:"תרגום: לא."}}],
+      o:[
+      [{en:"IN 🔥", he:"בפנים 🔥"}, {social:10, love:-5}, {en:"You replied before thinking. Classic.", he:"ענית לפני שחשבת. קלאסי."}],
+      [{en:"Can't, kids", he:"לא יכול, ילדים"}, {social:-8, parenting:4}, {en:"Someone replied '👨‍🍼'. Twice.", he:"מישהו הגיב ״👨‍🍼״. פעמיים."}],
+      [{en:"Maybe", he:"אולי"}, {social:-4}, {en:"'Maybe' is the new no, and everyone knows it.", he:"״אולי״ זה הלא החדש, וכולם יודעים."}]]},
+    { t:"12:15", chat:"mom", text:{en:"You never call anymore. Are you eating??", he:"אתה כבר לא מתקשר. אתה בכלל אוכל??"}, o:[
+      [{en:"Calling you now ☎️", he:"מתקשר אלייך עכשיו ☎️"}, {social:6, career:-3, sanity:-4}, {en:"47 minutes. You now know the neighbor's dog's full diagnosis.", he:"47 דקות. עכשיו אתה מכיר את כל האבחנה של הכלב של השכנה."}],
+      [{en:"Busy week — Sunday?", he:"שבוע עמוס — יום ראשון?"}, {social:2}, {en:"'Fine.' (It is not fine.)", he:"״בסדר.״ (זה לא בסדר.)"}],
+      [{en:"👍", he:"👍"}, {social:-8}, {en:"She screenshotted it to your sister.", he:"היא צילמה מסך ושלחה לאחותך."}]]},
+    { t:"13:00", chat:"parents", who:{en:"Michal (Noa's mom)", he:"מיכל (אמא של נועה)"}, text:{en:"REMINDER!! 40 cupcakes for tomorrow's fundraiser. Who's in? 🙋‍♀️", he:"תזכורת!! 40 קאפקייקס ליריד מחר. מי מתנדב? 🙋‍♀️"},
+      pre:[{who:{en:"Orna (Itay's mom)",he:"אורנה (אמא של איתי)"}, text:{en:"A fair!! How fun 🎉", he:"יריד!! איזה כיף 🎉"}},
+           {who:{en:"Revital (Tom's mom)",he:"רויטל (אמא של תום)"}, text:{en:"Reminder: NO NUTS, we have allergies!!", he:"תזכורת: בלי אגוזים, יש לנו אלרגיות!!"}}],
+      post:[{who:{en:"Michal (Noa's mom)",he:"מיכל (אמא של נועה)"}, text:{en:"Updating the spreadsheet 📋", he:"מעדכנת את הטבלה 📋"}},
+            {who:{en:"Orna (Itay's mom)",he:"אורנה (אמא של איתי)"}, text:{en:"❤️❤️❤️", he:"❤️❤️❤️"}}],
+      r:[{who:{en:"Orna (Itay's mom)",he:"אורנה (אמא של איתי)"}, text:{en:"What a dad!! 😍", he:"איזה אבא!! 😍"}},
+         {who:{en:"Revital (Tom's mom)",he:"רויטל (אמא של תום)"}, text:{en:"As long as there are NO NUTS!!", he:"העיקר שבלי אגוזים!!"}},
+         {who:{en:"Michal (Noa's mom)",he:"מיכל (אמא של נועה)"}, text:{en:"Nir? Still with us?", he:"ניר? אתה איתנו?"}}],
+      o:[
+      [{en:"We'll bring them! 🧁", he:"אנחנו נביא! 🧁"}, {parenting:8, sanity:-8, love:-6}, {en:"You said WE. Dana saw it.", he:"אמרת ״אנחנו״. דנה ראתה."}],
+      [{en:"Is store-bought ok?", he:"אפשר קנוי?"}, {parenting:3, social:-4}, {en:"Three moms reacted '😬'.", he:"שלוש אמהות הגיבו ״😬״."}],
+      [{en:"*mutes group*", he:"*משתיק את הקבוצה*"}, {sanity:8, parenting:-5, social:-5}, {en:"Eight hours of silence. You'll pay for it tomorrow.", he:"שמונה שעות של שקט. תשלם על זה מחר."}]]},
+    { t:"13:45", chat:"dana", text:{en:"Did you book anything for our anniversary Thursday???", he:"הזמנת משהו ליום הנישואין שלנו ביום חמישי???"}, o:[
+      [{en:"Months ago 😏", he:"לפני חודשים 😏"}, {love:10, career:-5, sanity:-5}, {en:"You booked it under the table, mid-standup.", he:"הזמנת מתחת לשולחן, באמצע הדיילי."}],
+      [{en:"…anniversary?", he:"…יום נישואין?"}, {love:-15}, {en:"Typing… Typing stopped. Nothing came. Terrifying.", he:"מקלידה… ההקלדה נעצרה. כלום לא הגיע. מפחיד."}],
+      [{en:"Cozy night at home?", he:"ערב רגוע בבית?"}, {love:-5, sanity:5, parenting:3}, {en:"'Sure. Cozy. Great.' Each word a separate message.", he:"״בטח. רגוע. מעולה.״ כל מילה בהודעה נפרדת."}]]},
+    { t:"14:30", chat:"dave", text:{en:"Cover the 15:00 sync for me? I owe you FOREVER 🙏", he:"תחליף אותי בסנכרון של 15:00? חייב לך לנצח 🙏"}, o:[
+      [{en:"Sure", he:"סבבה"}, {career:4, social:6, sanity:-6}, {en:"It ran 50 minutes over. Nobody took notes. You were the notes.", he:"נמשך 50 דקות יותר. אף אחד לא סיכם. אתה היית הסיכום."}],
+      [{en:"Can't today", he:"לא היום"}, {social:-4, sanity:4}, {en:"He found someone else. Slowly.", he:"הוא מצא מישהו אחר. לאט."}],
+      [{en:"Trade you for the Q3 report", he:"תמורת דוח הרבעון"}, {career:6, social:-6}, {en:"Deal closed. He hates you a little now.", he:"עסקה נסגרה. הוא קצת שונא אותך עכשיו."}]]},
+    { t:"15:40", chat:"boss", text:{en:"Quick call? Nothing bad. Don't worry. It's fine. Call me.", he:"שיחה קצרה? שום דבר רע. אל תדאג. הכול בסדר. תתקשר."}, o:[
+      [{en:"Calling now", he:"מתקשר עכשיו"}, {career:8, sanity:-10}, {en:"'Re-org.' You survived it. Three others didn't.", he:"״רה־ארגון.״ שרדת. שלושה אחרים לא."}],
+      [{en:"In 30 min?", he:"עוד 30 דקות?"}, {career:-4, sanity:4}, {en:"The 30 minutes were not relaxing.", he:"30 הדקות האלה לא היו רגועות."}],
+      [{en:"*goes dark*", he:"*נעלם*"}, {career:-10, sanity:8}, {en:"He 'circled back' by email. CC: his boss.", he:"הוא ״חזר אליך״ במייל. עם העתק לבוס שלו."}]]},
+    { t:"16:30", chat:"yuval", text:{en:"daddy can u buy the new beyblade on the way home 🙏🙏🙏", he:"אבאאא אפשר את הבייבלייד החדש בדרך הביתה 🙏🙏🙏"}, o:[
+      [{en:"Which one? 😄", he:"איזה מהם? 😄"}, {parenting:10, career:-2, sanity:-3}, {en:"Toy store detour. He hugged the box. And you.", he:"עיקוף לחנות צעצועים. הוא חיבק את הקופסה. וגם אותך."}],
+      [{en:"If you take your medicine", he:"אם תיקח את התרופה"}, {parenting:6}, {en:"Negotiating with a feverish 6-year-old. Bold. It worked.", he:"משא ומתן עם בן 6 עם חום. אמיץ. זה עבד."}],
+      [{en:"We own 37 beyblades", he:"יש לנו 37 בייבליידים"}, {parenting:-6, sanity:4}, {en:"'but not THIS one' — 14 messages, escalating caps.", he:"״אבל לא את זה!!״ — 14 הודעות, בהסלמה."}]]},
+    { t:"17:15", chat:"ron", text:{en:"Your car is blocking mine. AGAIN.", he:"האוטו שלך חוסם אותי. שוב."}, o:[
+      [{en:"On my way 🏃", he:"בדרך 🏃"}, {social:5, career:-3, sanity:-4}, {en:"Left a meeting for parking diplomacy.", he:"יצאת מישיבה בשביל דיפלומטיית חניה."}],
+      [{en:"Dana has the spare key!", he:"לדנה יש מפתח רזרבי!"}, {social:2, love:-6}, {en:"You just threw your wife at the neighbor problem.", he:"הרגע זרקת את אשתך על בעיית השכן."}],
+      [{en:"It's a shared driveway, Ron", he:"זו חניה משותפת, רון"}, {social:-10, sanity:5}, {en:"Ron has started a group chat about you.", he:"רון פתח קבוצה עליך."}]]},
+    { t:"18:20", chat:"dana", text:{en:"Kids are FERAL. ETA???", he:"הילדים משתוללים. מתי אתה פה???"}, o:[
+      [{en:"Leaving now", he:"יוצא עכשיו"}, {love:8, parenting:6, career:-6}, {en:"Laptop abandoned mid-sentence. No regrets.", he:"הלפטופ ננטש באמצע משפט. בלי חרטות."}],
+      [{en:"One more hour 🙏", he:"עוד שעה 🙏"}, {career:6, love:-8, parenting:-5}, {en:"'k' — the single deadliest letter.", he:"״אוקיי.״ — ההודעה הכי מסוכנת בשפה."}],
+      [{en:"Ordering you pizza from here 🍕", he:"מזמין לכם פיצה מפה 🍕"}, {love:3, parenting:2, career:4, sanity:-2}, {en:"Problem outsourced to a 16-year-old on a scooter.", he:"הבעיה הועברה לנער בן 16 על קורקינט."}]]},
+    { t:"20:15", chat:"boss", text:{en:"PROD IS DOWN. Customers screaming. Need you online NOW.", he:"פרודקשן נפל. לקוחות צורחים. צריך אותך אונליין עכשיו."}, o:[
+      [{en:"On it", he:"על זה"}, {career:12, love:-10, parenting:-8}, {en:"Fixed by 23:00. Missed bedtime. Again.", he:"תוקן ב־23:00. פספסת השכבה. שוב."}],
+      [{en:"Dave broke it, Dave fixes it", he:"דייב שבר, דייב יתקן"}, {career:-6, social:-4, sanity:6}, {en:"Technically true. Politically fatal.", he:"נכון טכנית. קטלני פוליטית."}],
+      [{en:"30 min — bedtime first", he:"30 דקות — קודם השכבה"}, {parenting:8, career:-4, love:4}, {en:"You debugged with a sleeping kid on your arm.", he:"דיבגת עם ילד ישן על היד."}]]},
+    { t:"21:05", chat:"poker", who:{en:"Ofer", he:"עופר"}, text:{en:"Table's ready. We're dealing you in. LAST CHANCE.", he:"השולחן מוכן. מחלקים לך קלפים. הזדמנות אחרונה."},
+      pre:[{who:{en:"Dudi",he:"דודי"}, text:{en:"[photo of the table]", he:"[תמונה של השולחן]"}},
+           {who:{en:"Sagi",he:"שגיא"}, text:{en:"Who's still missing?", he:"מי עוד חסר?"}}],
+      post:[{who:{en:"Dudi",he:"דודי"}, text:{en:"👀", he:"👀"}}],
+      r:[{who:{en:"Sagi",he:"שגיא"}, text:{en:"KINGGG 👑", he:"מלךךךך 👑"}},
+         {who:{en:"Dudi",he:"דודי"}, text:{en:"Screenshotted 📸", he:"צילמתי מסך 📸"}},
+         {who:{en:"Ofer",he:"עופר"}, text:{en:"Noted. No cancellations.", he:"נרשם. אין ביטולים."}}],
+      o:[
+      [{en:"Omw 🍻", he:"בדרך 🍻"}, {social:12, love:-10, sanity:-5}, {en:"You lost 200 shekels and found your youth.", he:"הפסדת 200 שקל ומצאת את הנעורים שלך."}],
+      [{en:"Next week, promise", he:"שבוע הבא, מבטיח"}, {social:-6, love:5}, {en:"They've heard that one before. They keep a counter.", he:"הם כבר שמעו את זה. יש להם ספירה."}],
+      [{en:"Host at mine next week?", he:"לארח אצלי שבוע הבא?"}, {social:8, love:-6, sanity:-6}, {en:"You volunteered your living room. Dana doesn't know yet.", he:"התנדבת עם הסלון שלך. דנה עוד לא יודעת."}]]},
+    { t:"22:00", chat:"mom", text:{en:"Did you see the article I sent about screen time? Very important.", he:"ראית את הכתבה ששלחתי על זמן מסך? חשוב מאוד."}, o:[
+      [{en:"Reading it now, wow", he:"קורא עכשיו, וואו"}, {social:5, sanity:-3}, {en:"You skimmed the headline. She quizzed you. You failed.", he:"רפרפת על הכותרת. היא בחנה אותך. נכשלת."}],
+      [{en:"Mom it's 10pm", he:"אמא, עשר בלילה"}, {social:-5, sanity:3}, {en:"'Sorry for CARING.' Followed by 3 more articles.", he:"״סליחה שאכפת לי.״ ואז עוד 3 כתבות."}],
+      [{en:"Forwarding to Dana 📤", he:"מעביר לדנה 📤"}, {social:2, love:-4}, {en:"Dana: 'why is your mother texting me about screens'", he:"דנה: ״למה אמא שלך שולחת לי כתבות על מסכים״"}]]},
+    { t:"22:45", chat:"dana", text:{en:"Kids are asleep. Wine's open. Couch or that phone — choose.", he:"הילדים ישנים. היין פתוח. ספה או הטלפון — תבחר."}, o:[
+      [{en:"Phone's off 📵", he:"הטלפון כבוי 📵"}, {love:12, sanity:8, career:-3}, {en:"Best decision of the entire day.", he:"ההחלטה הכי טובה של היום."}],
+      [{en:"5 more minutes (it's 45)", he:"עוד 5 דקות (שזה 45)"}, {love:-8, career:5}, {en:"The wine was finished. Not by you.", he:"היין נגמר. לא על ידך."}],
+      [{en:"One last email…", he:"רק מייל אחרון…"}, {love:-10, career:3, sanity:-5}, {en:"The email could have waited. Everything could have waited.", he:"המייל היה יכול לחכות. הכול היה יכול לחכות."}]]},
+  ],
+};
+const OMRI = {
+  face:"👨‍🎓",
+  who: {en:"Omri Hadar — PhD candidate, dad of 3", he:"עמרי הדר — דוקטורנט, אבא לשלושה"},
+  bio: {en:"Married to Eyal + 3 kids · PhD in education · freelance · reserve duty · mortgage", he:"נשוי לאייל + 3 · דוקטורט בחינוך · פרילנס · מילואים · משכנתא"},
+  header:{en:"Omri's Day", he:"היום של עמרי"},
+  chats: {
+    eyal:   { name:{en:"Eyal ❤️", he:"אייל ❤️"}, av:"👩‍💻" },
+    parl:   { name:{en:"HaParlament 🏃🍺", he:"הפרלמנט 🏃🍺"}, av:"🍺",
+              sub:{en:"Nir, Yoav, Nevo, Tavor, Eyal, You", he:"ניר, יואב, נבו, תבור, אייל, אתה"} },
+    gan:    { name:{en:"Gan Iris Parents 🌸", he:"הורים גן איריס 🌸"}, av:"🌸" },
+    school: { name:{en:"1st Grade Parents 📚", he:"הורים כיתה א׳ 📚"}, av:"🏫" },
+    prof:   { name:{en:"Prof. Berkowitz (advisor)", he:"פרופ׳ ברקוביץ (מנחה)"}, av:"🎓" },
+    client: { name:{en:"Sharon (client)", he:"שרון (לקוחה)"}, av:"💼" },
+    rivka:  { name:{en:"Rivka (Eyal's mom)", he:"רבקה (אמא של אייל)"}, av:"👵" },
+    miluim: { name:{en:"Gadi (reserve CO) 🪖", he:"גדי המ״פ 🪖"}, av:"🪖" },
+    garage: { name:{en:"Yossi's Garage", he:"יוסי מהמוסך"}, av:"🔧" },
+    dance:  { name:{en:"Dance Studio 🩰", he:"סטודיו למחול 🩰"}, av:"🩰" },
+    advot:  { name:{en:"Kehilat Adavot 🕯️", he:"קהילת אדוות 🕯️"}, av:"🕯️",
+              sub:{en:"Ronit, Yael, Yoav, Nevo, Tavor +38", he:"רונית, יעל, יואב, נבו, תבור ועוד 38"} },
+    bank:   { name:{en:"Bank — Mortgage 🏦", he:"בנק — משכנתא 🏦"}, av:"🏦",
+              flavor:[{en:"Standing order charged. Better not to look at the balance.", he:"הוראת הקבע ירדה. ביתרה עדיף לא להביט."}, {en:"08:00", he:"08:00"}] },
+    phd:    { name:{en:"Education PhD students 🎓", he:"דוקטורנטים בחינוך 🎓"}, av:"📖",
+              flavor:[{en:"Yuval: has anyone here ever finished? asking for a friend", he:"יובל: מישהו פה סיים פעם? שואל בשביל חבר"}, {en:"Yesterday", he:"אתמול"}] },
+    vaad:   { name:{en:"Building Committee 🏢", he:"ועד הבית 🏢"}, av:"🏢",
+              flavor:[{en:"Shula: WHO left a bike in the lobby?!", he:"שולה: מי שם אופניים בלובי?!"}, {en:"Monday", he:"יום שני"}] },
+  },
+  events: [
+    { t:"06:50", chat:"eyal", text:{en:"Emergency meeting at 8 — you're on ALL three drop-offs today 😘", he:"ישיבת חירום אצלי ב־8 — אתה על כל שלוש ההסעות היום 😘"}, o:[
+      [{en:"On it 💪", he:"סגור, אני על זה 💪"}, {parenting:8, career:-5, love:5}, {en:"Three drop-offs, two cries, one shoe lost. Personal best.", he:"שלוש הורדות, שתי בכיות, נעל אחת אבדה. שיא אישי."}],
+      [{en:"Only if you're home early", he:"רק אם את חוזרת מוקדם"}, {parenting:5, love:-4, career:-2}, {en:"Deal struck. Nobody will keep it.", he:"דיל נסגר. אף אחד לא יעמוד בו."}],
+      [{en:"Can't, client deadline", he:"אין מצב, יש לי דדליין ללקוחה"}, {career:7, love:-8, parenting:-5}, {en:"Everyone was late. Including you.", he:"כולם איחרו. גם אתה."}]]},
+    { t:"08:30", chat:"school", who:{en:"Anat (Roni's mom)", he:"ענת (אמא של רוני)"}, text:{en:"Teacher posted: math worksheet due TOMORROW + sign the journal!!", he:"המורה העלתה למערכת: דף חשבון עד מחר + לחתום על היומן!!"},
+      pre:[{who:{en:"Galit (Yuval's mom)",he:"גלית (אמא של יובל)"}, text:{en:"Good morning 🌞", he:"בוקר טוב 🌞"}},
+           {who:{en:"Anat (Roni's mom)",he:"ענת (אמא של רוני)"}, text:{en:"Did anyone understand exercise 3?? Tears over here", he:"מישהו הבין את תרגיל 3?? אצלנו דמעות"}}],
+      post:[{who:{en:"Galit (Yuval's mom)",he:"גלית (אמא של יובל)"}, text:{en:"Same here 😭", he:"אצלנו גם 😭"}}],
+      r:[{who:{en:"Galit (Yuval's mom)",he:"גלית (אמא של יובל)"}, text:{en:"Hero 💪", he:"גיבור 💪"}},
+         {who:{en:"Anat (Roni's mom)",he:"ענת (אמא של רוני)"}, text:{en:"[photo of the sheet] Last time!", he:"[תמונה של הדף] בפעם האחרונה!"}},
+         {who:{en:"Galit (Yuval's mom)",he:"גלית (אמא של יובל)"}, text:{en:"Anyone seen Sahar's dad?", he:"מישהו ראה את אבא של סהר?"}},
+         {who:{en:"Anat (Roni's mom)",he:"ענת (אמא של רוני)"}, text:{en:"🤫 we've all been there", he:"🤫 כולנו היינו שם"}}],
+      o:[
+      [{en:"Handling it tonight", he:"מטפל בזה הערב"}, {parenting:6, sanity:-4}, {en:"At 21:30 you discovered the printer has no ink. A neighbor exists.", he:"ב־21:30 גיליתם שנגמר הדיו במדפסת. יש שכן."}],
+      [{en:"Can someone photo the sheet? 🙏", he:"מישהו יכול לצלם את הדף? 🙏"}, {parenting:3, social:-3}, {en:"Anat sent it. With a 🙄.", he:"ענת שלחה. עם 🙄."}],
+      [{en:"*mutes until June*", he:"*משתיק עד יוני*"}, {sanity:8, parenting:-5, social:-4}, {en:"Silence. The price will reveal itself later.", he:"שקט. המחיר יתגלה בהמשך."}],
+      [{en:"Doing the worksheet myself, Sahar will copy", he:"עושה את הדף בעצמי, סהר תעתיק"}, {parenting:-4, sanity:5}, {en:"A 38-year-old PhD candidate's handwriting does not look like a 6-year-old's. The teacher noticed.", he:"כתב יד של דוקטורנט בן 38 לא דומה לכתב של בת 6. המורה שמה לב."}]]},
+    { t:"09:15", chat:"prof", text:{en:"Omri, where is chapter 4? The committee meets Thursday.", he:"עמרי, איפה פרק 4? הוועדה מתכנסת ביום חמישי."}, o:[
+      [{en:"On your desk by tomorrow", he:"על שולחנך עד מחר"}, {career:8, sanity:-8}, {en:"You wrote until 2am. The chapter is good. You are less.", he:"כתבת עד 2 בלילה. הפרק טוב. אתה פחות."}],
+      [{en:"Need one more week", he:"צריך עוד שבוע"}, {career:-6, sanity:5}, {en:"'One more week' number 11. She keeps count.", he:"״עוד שבוע״ מספר 11. היא סופרת."}],
+      [{en:"Can we postpone the committee?", he:"אפשר לדחות את הוועדה?"}, {career:-10, sanity:8}, {en:"You can. The PhD just turned 9.", he:"אפשר. הדוקטורט כבר בן 9."}],
+      [{en:"Sending a partial draft now", he:"שולח טיוטה חלקית עכשיו"}, {career:3, sanity:-2}, {en:"'This is a skeleton, not a chapter.' But she read it. That's something.", he:"״זה שלד, לא פרק.״ אבל היא קראה. זה משהו."}]]},
+    { t:"10:20", chat:"parl", who:{en:"Nevo", he:"נבו"}, text:{en:"Run tonight 19:00 at the park. Tavor's in. You coming, or 'checking' again?", he:"ריצה הערב 19:00 בפארק. תבור כבר אישר. אתה בא או שאתה שוב ״בודק״?"},
+      pre:[{who:{en:"Tavor",he:"תבור"}, text:{en:"Tonight we break the record", he:"הערב שוברים שיא"}},
+           {who:{en:"Eyal (parliament)",he:"אייל (מהפרלמנט)"}, text:{en:"I'm out, knee 🦵", he:"אני פוסל, ברך 🦵"}}],
+      post:[{who:{en:"Tavor",he:"תבור"}, text:{en:"Recorded in the protocol 📜", he:"נרשם בפרוטוקול 📜"}},
+            {who:{en:"Nevo",he:"נבו"}, text:{en:"😂", he:"😂"}}],
+      r:[{who:{en:"Tavor",he:"תבור"}, text:{en:"Wow. No excuses? Who are you", he:"וואו. בלי תירוצים? מי אתה"}},
+         {who:{en:"Nevo",he:"נבו"}, text:{en:"That's something too 🍺", he:"גם זה משהו 🍺"}},
+         {who:{en:"Nir",he:"ניר"}, text:{en:"I voted 'never coming'", he:"הצבעתי ״לא יבוא לעולם״"}},
+         {who:{en:"Nevo",he:"נבו"}, text:{en:"6:00 at the park. No bailing.", he:"6:00 בפארק. בלי הברזות."}}],
+      o:[
+      [{en:"Running 🏃", he:"רץ 🏃"}, {social:10, sanity:4, love:-5}, {en:"8km. The beer after erased 6 of them.", he:"8 ק״מ. הבירה אחרי מחקה 6 מהם."}],
+      [{en:"Beer only 🍺", he:"רק לבירה 🍺"}, {social:6, love:-4}, {en:"'One beer' became two. Plus everyone's fries.", he:"״רק בירה״ הפך לשתיים. ולצ׳יפס של כולם."}],
+      [{en:"Not tonight guys", he:"לא הערב חברים"}, {social:-8, love:4, parenting:3}, {en:"Tavor opened a poll: 'who believes Omri will EVER show?'", he:"תבור פתח סקר: ״מי מאמין שעמרי יגיע פעם?״"}],
+      [{en:"Only if we run 6am tomorrow instead", he:"רק אם רצים מחר ב־6 בבוקר במקום"}, {social:4, sanity:-3, parenting:2}, {en:"They agreed. Now you're up at 5:30. Victory?", he:"הם הסכימו. עכשיו אתה קם ב־5:30. ניצחון?"}]]},
+    { t:"11:30", chat:"client", text:{en:"Management moved the launch up. Need the course module by 10:00 TOMORROW 🙏", he:"ההנהלה הקדימה את ההשקה. צריך את הלומדה עד מחר 10:00 🙏"}, o:[
+      [{en:"Done. All-nighter added to the invoice", he:"יהיה. מוסיף לילה לבן למחיר"}, {career:10, sanity:-8}, {en:"She approved without blinking. You should've asked double.", he:"היא אישרה בלי למצמץ. היית צריך לבקש כפול."}],
+      [{en:"Impossible. Tuesday.", he:"בלתי אפשרי. יום שלישי."}, {career:-6, sanity:6}, {en:"'We'll evaluate another freelancer in parallel.' Ouch.", he:"״נבחן פרילנסר נוסף במקביל.״ אאוץ׳."}],
+      [{en:"Partial tomorrow, full Thursday", he:"גרסה חלקית מחר, מלאה בחמישי"}, {career:4, sanity:-3}, {en:"A compromise. Everyone mildly disappointed, nobody leaves.", he:"פשרה. כולם קצת מאוכזבים, אף אחד לא עוזב."}],
+      [{en:"Reskinning an old recorded version with their logo", he:"מלביש לוגו חדש על גרסה ישנה מוקלטת"}, {career:5, sanity:3}, {en:"Nobody noticed. You'll take this to the grave.", he:"אף אחד לא שם לב. אתה תיקח את זה לקבר."}]]},
+    { t:"11:50", chat:"advot", who:{en:"Ronit", he:"רונית"}, text:{en:"Shabbat's coming! Looking for a yard for the community Kabbalat Shabbat 🕯️ Who's hosting this week?", he:"שבת מתקרבת! מחפשים חצר לקבלת שבת קהילתית 🕯️ מי מארח השבת?"},
+      pre:[{who:{en:"Yoav",he:"יואב"}, text:{en:"Who's on guitar this week? 🎸", he:"מי על הגיטרה השבוע? 🎸"}},
+           {who:{en:"Yael",he:"יעל"}, text:{en:"I'm on challahs from Golan's bakery 🥖", he:"אני על החלות מהמאפייה של גולן 🥖"}}],
+      post:[{who:{en:"Nevo",he:"נבו"}, text:{en:"30 confirmed already 🔥", he:"כבר 30 אישרו הגעה 🔥"}}],
+      r:[{who:{en:"Yael",he:"יעל"}, text:{en:"Amazing!! Bringing the challahs to your place!", he:"מקסימים!! מביאה את החלות אליכם!"}},
+         {who:{en:"Ronit",he:"רונית"}, text:{en:"Noted you down ❤️", he:"רשמתי אתכם ❤️"}},
+         {who:{en:"Tavor",he:"תבור"}, text:{en:"We'll miss you! Next time 🙏", he:"חסרים לנו! בפעם הבאה 🙏"}},
+         {who:{en:"Ronit",he:"רונית"}, text:{en:"The community gains a musician 🎶", he:"הקהילה מרוויחה מוזיקאי 🎶"}}],
+      o:[
+      [{en:"Our yard is free 🏡", he:"החצר שלנו פנויה 🏡"}, {social:9, sanity:-5, love:-4}, {en:"Hosting booked. Eyal found out from the group. Oops.", he:"האירוח נסגר. אייל גילתה על זה מהקבוצה. אופס."}],
+      [{en:"We're on wine and challahs 🍷", he:"אנחנו על היין והחלות 🍷"}, {social:5, sanity:-2}, {en:"Bought six challahs. One did not survive the ride home.", he:"קנית שש חלות. אחת לא שרדה את הדרך הביתה."}],
+      [{en:"We're swamped this Shabbat 🙈", he:"השבת עמוסים אצלנו 🙈"}, {social:-5, sanity:4}, {en:"The community managed. The photos were lovely. You weren't in them.", he:"הקהילה הסתדרה. התמונות היו יפות. לא הייתם בהן."}],
+      [{en:"Volunteering to bring the guitar and play 🎸", he:"מתנדב להביא גיטרה ולנגן 🎸"}, {social:7, sanity:-3, parenting:2}, {en:"You played 'Sim Shalom' four times. The kids are proud.", he:"ניגנת ״שים שלום״ ארבע פעמים. הילדים גאים."}]]},
+    { t:"12:40", chat:"rivka", text:{en:"We'll come tomorrow to help with the kids 😊 Oh and on the way take us to the outlet, and Dad will look at that faucet, and tell Eyal to CALL", he:"נבוא מחר לעזור עם הילדים 😊 אה ובדרך תיקח אותנו לקניות בסטוק, ואבא יסתכל על הברז, ותגיד לאייל שתתקשר"}, o:[
+      [{en:"Perfect, thanks Rivka 🙏", he:"מושלם, תודה רבקה 🙏"}, {parenting:6, sanity:-6, love:3}, {en:"Help arrived. With a list of notes about the living room.", he:"העזרה הגיעה. עם רשימת הערות על הסלון."}],
+      [{en:"Two hours max and that's it", he:"רק לשעתיים והביתה"}, {sanity:4, love:-6, parenting:2}, {en:"Eyal heard you 'kicked out' the parents. Discussion pending.", he:"אייל שמעה ש״גירשת״ את ההורים. דיון בהמשך."}],
+      [{en:"We'll manage alone this time", he:"נסתדר לבד הפעם"}, {sanity:6, parenting:-4, love:-3}, {en:"Just you, three kids, and a week of laundry.", he:"נשארתם רק אתה, שלושה ילדים, וכביסה של שבוע."}],
+      [{en:"Just Eyal's dad for the faucet, no shopping run", he:"רק אבא של אייל לברז, בלי סיבוב קניות"}, {sanity:3, love:-3}, {en:"Faucet fixed. The shopping 'moved to tomorrow.' Meaning: tomorrow too.", he:"הברז תוקן. הקניות ״נדחו למחר״. כלומר: גם מחר."}]]},
+    { t:"13:30", chat:"miluim", text:{en:"Reserve week on the 15th. Confirming attendance?", he:"שבוע מילואים ב־15 לחודש. מאשר הגעה?"}, o:[
+      [{en:"Coming, as always", he:"מגיע, כרגיל"}, {social:8, career:-7, parenting:-5}, {en:"The team is thrilled. The PhD and the client less so.", he:"הצוות שמח. הדוקטורט והלקוחה פחות."}],
+      [{en:"Requesting a deferral", he:"מגיש ולת״ם"}, {sanity:4, social:-5}, {en:"The hearing got scheduled for the committee day. Of course.", he:"הוולת״ם נקבע בדיוק ליום של הוועדה. כמובן."}],
+      [{en:"Gadi, third time this YEAR…", he:"גדי, פעם שלישית השנה…"}, {social:-6, sanity:5}, {en:"'Noted. See you on the 15th.' Noted is noted.", he:"״רשמתי. נתראה ב־15.״ רשום זה רשום."}],
+      [{en:"Offering to come for half the week", he:"מציע להגיע לחצי שבוע"}, {social:3, career:-3, parenting:-2}, {en:"Gadi: 'There is no half-reserve-duty.' The company has a new joke now.", he:"גדי: ״אין חצי מילואים.״ יש עכשיו בדיחה חדשה בפלוגה."}]]},
+    { t:"14:45", chat:"garage", text:{en:"Car's ready. Clutch + a few surprises. 4,200 shekels.", he:"האוטו מוכן. מצמד + עוד כמה הפתעות. 4,200 ש״ח."}, o:[
+      [{en:"Ouch. Coming to pay", he:"וואי. טוב, בא לשלם"}, {sanity:-6, career:-3}, {en:"Paid. The bank app sent a very sad notification.", he:"שילמת. האפליקציה של הבנק שלחה נוטיפיקציה עצובה."}],
+      [{en:"4,200?? Itemized invoice please", he:"4,200?? תפרט חשבונית"}, {sanity:2, social:-4}, {en:"Down to 3,900. Yossi no longer throws in the sticker.", he:"ירד ל־3,900. יוסי כבר לא מוסיף לך מדבקה."}],
+      [{en:"Keep it on the lift, can't right now", he:"תשאיר על הליפט, אין כרגע"}, {sanity:-5, parenting:-3}, {en:"A week of buses with twins. Good luck.", he:"שבוע של אוטובוסים עם תאומים. בהצלחה."}],
+      [{en:"Asking to split into 3 payments", he:"מבקש לפרוס לשלושה תשלומים"}, {sanity:2, career:-2}, {en:"Yossi agreed. The mortgage had no comment.", he:"יוסי הסכים. המשכנתא לא הגיבה."}]]},
+    { t:"15:30", chat:"dance", text:{en:"The carpool is cancelled today — Sahar needs pickup at 17:15, and bring her show costume!", he:"ההסעה של החוג התבטלה היום — צריך לאסוף את סהר ב־17:15, ולא לשכוח את התלבושת למופע!"}, o:[
+      [{en:"Picking her up", he:"אני אוסף אותה"}, {parenting:8, career:-4}, {en:"You came early. You saw her dance. Worth everything.", he:"הגעת מוקדם. ראית אותה רוקדת. שווה הכול."}],
+      [{en:"I'll ask Rivka", he:"אבקש מרבקה"}, {parenting:2, sanity:-3, love:-2}, {en:"Rivka picked up. And bought Sahar ice cream at 17:40. Interesting evening ahead.", he:"רבקה אספה. ובדרך קנתה לסהר גלידה ב־17:40. ערב מעניין."}],
+      [{en:"Eyal will manage", he:"אייל תסתדר"}, {love:-7, parenting:-2, career:3}, {en:"Eyal left mid-meeting. The silence at home was loud.", he:"אייל יצאה באמצע ישיבה. השתיקה בבית הייתה רועמת."}],
+      [{en:"Coordinating a ride with another dancer's mom", he:"מתאם טרמפ עם אמא של רקדנית אחרת"}, {parenting:4, social:3, sanity:-2}, {en:"Ride arranged. You now owe Noya's parents a favor.", he:"טרמפ אורגן. אתם חייבים עכשיו טובה להורים של נויה."}]]},
+    { t:"16:10", chat:"gan", who:{en:"Shirel (Liam's mom)", he:"שיראל (אמא של ליאם)"}, text:{en:"We're missing 2 chaperones for tomorrow's trip!! No chaperones = NO TRIP 🥺 who volunteers?", he:"חסרים 2 מלווים לטיול מחר!! בלי מלווים אין טיול 🥺 מי מתנדב?"},
+      pre:[{who:{en:"Moran (Ariel's mom)",he:"מורן (אמא של אריאל)"}, text:{en:"Does anyone know if they need hats tomorrow?", he:"מישהי יודעת אם צריך כובע מחר?"}},
+           {who:{en:"Shirel (Liam's mom)",he:"שיראל (אמא של ליאם)"}, text:{en:"Hat + water + sunscreen!!", he:"כובע + מים + קרם הגנה!!"}}],
+      post:[{who:{en:"Moran (Ariel's mom)",he:"מורן (אמא של אריאל)"}, text:{en:"🙏🙏", he:"🙏🙏"}},
+            {who:{en:"Shirel (Liam's mom)",he:"שיראל (אמא של ליאם)"}, text:{en:"Updating the ganenet", he:"מעדכנת את הגננת"}}],
+      r:[{who:{en:"Shirel (Liam's mom)",he:"שיראל (אמא של ליאם)"}, text:{en:"Ido & Nur's dad SAVES the trip!! 👏👏", he:"אבא של עידו ונור מציל את הטיול!! 👏👏"}},
+         {who:{en:"Moran (Ariel's mom)",he:"מורן (אמא של אריאל)"}, text:{en:"Maybe we do shifts?", he:"אולי נעשה משמרות?"}},
+         {who:{en:"Shirel (Liam's mom)",he:"שיראל (אמא של ליאם)"}, text:{en:"Reminding: no chaperones = no trip 🥺", he:"מזכירה: בלי מלווים אין טיול 🥺"}},
+         {who:{en:"Moran (Ariel's mom)",he:"מורן (אמא של אריאל)"}, text:{en:"Thank you!! 🙏 still one chaperone short…", he:"תודה!! 🙏 עדיין חסר מלווה אחד…"}}],
+      o:[
+      [{en:"I'm in 🙋‍♂️", he:"אני בא 🙋‍♂️"}, {parenting:8, career:-6, social:3}, {en:"A full day with 28 three-year-olds. You counted 28 times. Twice it was 27.", he:"יום שלם עם 28 בני שלוש. ספרת 28 פעמים. פעמיים יצא 27."}],
+      [{en:"Can do one hour only", he:"יכול רק שעה"}, {parenting:2, social:-3}, {en:"'An hour is not a chaperone' — Shirel, lightly passive-aggressive.", he:"״שעה זה לא מלווה״ — שיראל, בפסיב־אגרסיב קליל."}],
+      [{en:"*suddenly remembers a deadline*", he:"*נזכר פתאום בדדליין*"}, {career:4, parenting:-6, social:-4}, {en:"The trip survived without you. The photos in the group were adorable.", he:"הטיול ניצל בלעדיך. התמונות בקבוצה היו מקסימות."}],
+      [{en:"Donating drinks and snacks instead", he:"תורם שתייה וחטיפים במקום"}, {parenting:3, social:1, career:-1}, {en:"You brought 30 bottles. Shirel marked you 'partial participant.'", he:"הבאת 30 בקבוקים. שיראל סימנה אותך כ״משתתף חלקית״."}]]},
+    { t:"17:40", chat:"eyal", text:{en:"We forgot there's NOTHING for dinner. You're at the super or we order?", he:"שכחנו שאין כלום לארוחת ערב. אתה בסופר או שמזמינים?"}, o:[
+      [{en:"At the super, send a list", he:"בסופר, שלח רשימה"}, {parenting:5, love:5, sanity:-4}, {en:"The list arrived in three waves. A fourth at the checkout.", he:"הרשימה הגיעה בשלושה גלים. גל רביעי כשהיית בקופה."}],
+      [{en:"Order, I'm done for today", he:"תזמיני, אני גמור"}, {sanity:5, love:2}, {en:"Sushi. The twins ate only rice. Sahar only the ginger.", he:"סושי. התאומים אכלו רק אורז. סהר רק את הג׳ינג׳ר."}],
+      [{en:"There are eggs. Shakshuka time.", he:"יש ביצים. מאלתר שקשוקה."}, {parenting:3, sanity:2, love:3}, {en:"Dad's shakshuka. Two ate, one declared a hunger strike.", he:"שקשוקה של אבא. שניים אכלו, אחד הכריז שביתת רעב."}],
+      [{en:"Grabbing pitas and hummus on the way", he:"אוסף פיתות וחומוס בדרך"}, {parenting:3, love:2, sanity:2}, {en:"Family hummus dinner. Zero dishes. Genius.", he:"ארוחת חומוס משפחתית. אפס כלים לשטוף. גאונות."}]]},
+    { t:"19:05", chat:"parl", who:{en:"Tavor", he:"תבור"}, text:{en:"[photo from the park] We're one short for the pace. You know what to do.", he:"[תמונה מהפארק] חסר לנו אחד לקצב. אתה יודע מה לעשות."},
+      pre:[{who:{en:"Nevo",he:"נבו"}, text:{en:"Pace 5:40, who's joining?", he:"קצב 5:40, מי מצטרף?"}},
+           {who:{en:"Nir",he:"ניר"}, text:{en:"Beer-only tonight, reminder", he:"אני על תקן בירה בלבד, תזכורת"}}],
+      post:[{who:{en:"Yoav",he:"יואב"}, text:{en:"The protocol will record it 📜", he:"הפרוטוקול ירשום 📜"}}],
+      r:[{who:{en:"Nevo",he:"נבו"}, text:{en:"Bring beer money 🍺", he:"תביא כסף לבירה 🍺"}},
+         {who:{en:"Tavor",he:"תבור"}, text:{en:"Protocol clause 4: Omri owes a round", he:"סעיף 4 בפרוטוקול: עמרי חייב סיבוב"}},
+         {who:{en:"Eyal (parliament)",he:"אייל (מהפרלמנט)"}, text:{en:"[going live] Suffer", he:"[עולה לייב] תסבול"}},
+         {who:{en:"Tavor",he:"תבור"}, text:{en:"Accepted. Barely.", he:"מתקבל. בקושי."}}],
+      o:[
+      [{en:"10 minutes and I'm there", he:"10 דקות ואני שם"}, {social:9, parenting:-5, love:-5}, {en:"You made the last kilometer and all of the beer.", he:"הספקת את הקילומטר האחרון ואת כל הבירה."}],
+      [{en:"Next time, promise", he:"בפעם הבאה, מבטיח"}, {social:-5}, {en:"Nevo updated the spreadsheet: Omri 2/14.", he:"נבו עדכן את הטבלה: עמרי 2 מתוך 14."}],
+      [{en:"Go live, I'm on the couch", he:"תעשו לייב, אני על הספה"}, {social:2, sanity:3}, {en:"You watched them run while eating Bamba. Zero regrets.", he:"צפית בהם רצים ואכלת במבה. אפס חרטות."}],
+      [{en:"Sending a couch selfie with a beer", he:"שולח סלפי מהספה עם בירה"}, {social:5, sanity:2, love:-2}, {en:"'Spiritual attendance' approved by the parliament. Barely.", he:"״נוכחות רוחנית״ אושרה על ידי הפרלמנט. בקושי."}]]},
+    { t:"20:10", chat:"client", text:{en:"Management wants 'just one tiny change': replace all the fonts. And colors. And tone.", he:"ההנהלה רוצה ״רק שינוי קטן״ בלומדה: להחליף את כל הפונטים. והצבעים. והטון."}, o:[
+      [{en:"That's a new spec = new quote", he:"זה אפיון חדש = הצעת מחיר חדשה"}, {career:8, sanity:3}, {en:"20 minutes of silence. Then: 'OK, send the quote.' You won.", he:"20 דקות שקט. ואז: ״אוקיי, תשלח הצעה.״ ניצחת."}],
+      [{en:"Sure, on it", he:"סבבה, מטפל"}, {career:3, sanity:-8, love:-4}, {en:"'Tiny' = four hours. Eyal fell asleep on the couch without you.", he:"״קטן״ = ארבע שעות. אייל נרדמה על הספה בלעדיך."}],
+      [{en:"Tomorrow morning, first thing", he:"מחר על הבוקר, ראשון בתור"}, {career:-3, sanity:5}, {en:"'We'll mark it internally for now.' What does that mean? Nobody knows.", he:"״נסמן בינתיים אצלנו.״ מה זה אומר? אף אחד לא יודע."}],
+      [{en:"Sending two options, let them pick", he:"שולח שתי גרסאות, שיבחרו"}, {career:5, sanity:-3}, {en:"They picked a third one you never sent. Process.", he:"הם בחרו גרסה שלישית שלא שלחת. תהליך."}]]},
+    { t:"21:00", chat:"school", who:{en:"Anat (Roni's mom)", he:"ענת (אמא של רוני)"}, text:{en:"TOMORROW every kid brings a cake for the sweets fair!!! It was in the journal!!!", he:"מחר כל ילד מביא עוגה לשוק המתוקים!!! היה כתוב ביומן!!!"},
+      pre:[{who:{en:"Galit (Yuval's mom)",he:"גלית (אמא של יובל)"}, text:{en:"Wait WHAT?? They're telling us NOW??", he:"רגע מה?? עכשיו מודיעים??"}},
+           {who:{en:"Dafna (Shira's mom)",he:"דפנה (אמא של שירה)"}, text:{en:"I have a 20-minute recipe, sending", he:"יש לי מתכון של 20 דקות, שולחת"}}],
+      post:[{who:{en:"Galit (Yuval's mom)",he:"גלית (אמא של יובל)"}, text:{en:"Attempt two here, the first one burned 🔥", he:"ניסיון שני אצלנו, הראשון נשרף 🔥"}},
+            {who:{en:"Dafna (Shira's mom)",he:"דפנה (אמא של שירה)"}, text:{en:"Strength to us all 💪", he:"כוחות לכולם 💪"}}],
+      r:[{who:{en:"Dafna (Shira's mom)",he:"דפנה (אמא של שירה)"}, text:{en:"Sent you the recipe in private!", he:"שלחתי לך את המתכון בפרטי!"}},
+         {who:{en:"Galit (Yuval's mom)",he:"גלית (אמא של יובל)"}, text:{en:"Which bakery opens that early?", he:"איזו מאפייה פותחת כזה מוקדם?"}},
+         {who:{en:"Anat (Roni's mom)",he:"ענת (אמא של רוני)"}, text:{en:"…that's new", he:"…זה חדש"}},
+         {who:{en:"Dafna (Shira's mom)",he:"דפנה (אמא של שירה)"}, text:{en:"A champion's trick 👑", he:"טריק של אלופים 👑"}}],
+      o:[
+      [{en:"Baking NOW 🎂", he:"אופים עכשיו 🎂"}, {parenting:8, sanity:-7}, {en:"The 23:00 cake. Sahar is the proudest kid alive. The kitchen — a disaster zone.", he:"עוגת 23:00. סהר הכי גאה בעולם. המטבח — אזור אסון."}],
+      [{en:"Bakery run at dawn", he:"קונה במאפייה על הבוקר"}, {parenting:4, sanity:-2}, {en:"Bakery opens 6:30. Drop-off 7:45. Tight but doable.", he:"המאפייה פותחת ב־6:30. ההורדה ב־7:45. צמוד אבל אפשרי."}],
+      [{en:"Sahar will say we're against sugar", he:"סהר תגיד שאנחנו נגד סוכר"}, {parenting:-6, social:-5, sanity:6}, {en:"Sahar said it. The teacher wrote in the journal. Again.", he:"סהר אמרה. המורה כתבה ביומן. שוב."}],
+      [{en:"Store cake + decorating it with Sahar", he:"עוגה קנויה + מקשטים ביחד עם סהר"}, {parenting:6, sanity:-3}, {en:"Store-bought plus home decorating looks fully homemade. The perfect crime.", he:"קנויה עם קישוט ביתי נראית לגמרי ביתית. הפשע המושלם."}]]},
+    { t:"21:45", chat:"prof", text:{en:"Read what you sent last night. There's a direction. Add the control group analysis and we submit.", he:"קראתי את מה ששלחת בלילה. יש כיוון. תוסיף את ניתוח קבוצת הביקורת ונגיש."}, o:[
+      [{en:"Sitting on it right now", he:"יושב על זה עכשיו"}, {career:8, sanity:-6, love:-5}, {en:"Another late night. But 'there's a direction' from the Prof is basically a medal.", he:"עוד לילה. אבל ״יש כיוון״ מהפרופ׳ זה כמעט מדליה."}],
+      [{en:"Tomorrow morning, fresh", he:"מחר בבוקר, על רעננות"}, {career:4, sanity:3}, {en:"You slept. Turns out it helps the writing. Who knew.", he:"ישנת. מסתבר שזה עוזר לכתיבה. מי ידע."}],
+      [{en:"We'll submit next committee", he:"נגיש בוועדה הבאה"}, {career:-7, sanity:6}, {en:"The PhD enters year ten. Mazal tov.", he:"הדוקטורט נכנס לשנתו העשירית. מזל טוב."}],
+      [{en:"Asking for written comments first", he:"מבקש הערות בכתב קודם"}, {career:2, sanity:2}, {en:"The comments arrived. Seven pages. But in writing.", he:"ההערות הגיעו. שבעה עמודים. אבל בכתב."}]]},
+    { t:"22:30", chat:"eyal", text:{en:"Kids are asleep. There's ice cream in the freezer and a new episode. Coming?", he:"הילדים ישנים. יש גלידה במקפיא ופרק חדש בסדרה. בא?"}, o:[
+      [{en:"Bringing two spoons 🍨", he:"מגיע עם שתי כפיות 🍨"}, {love:12, sanity:8, career:-3}, {en:"Best decision of the entire day.", he:"ההחלטה הכי טובה של היום."}],
+      [{en:"Half an episode, then back to the module", he:"חצי פרק וחוזר ללומדה"}, {love:-5, career:5}, {en:"You fell asleep at minute 4. On the laptop.", he:"נרדמת בדקה 4. על הלפטופ."}],
+      [{en:"Just finishing one small thing…", he:"רק מסיים משהו קטן…"}, {love:-10, sanity:-5, career:3}, {en:"'Something small' ended at 00:40. The ice cream ended earlier.", he:"״משהו קטן״ נגמר ב־00:40. הגלידה נגמרה קודם."}],
+      [{en:"Bringing the laundry to fold during the show", he:"מביא גם את הכביסה לקפל מול הסדרה"}, {love:6, sanity:3, parenting:2}, {en:"You folded a laundry mountain together. Romance, parents-of-three edition.", he:"קיפלתם ביחד הר כביסה. רומנטיקה של הורים לשלושה."}]]},
+  ],
+};
+const PERSONAS = [OMRI, NIR];
+
+/* ---- engine ---- */
+let P = null, day = [], stats = null, i = 0, open = null, pending = null, order = [], state = {};
+const $ = id => document.getElementById(id);
+const clamp = v => Math.max(0, Math.min(100, v));
+
+function show(id){ document.querySelectorAll(".screen").forEach(s => s.classList.remove("on")); $(id).classList.add("on"); }
+
+function setLang(l){
+  L = l;
+  document.documentElement.lang = l;
+  document.documentElement.dir = l === "he" ? "rtl" : "ltr";
+  renderPicker();
+}
+
+function renderPicker(){
+  const t = T[L];
+  $("pick").innerHTML = `
+    <button id="lang" onclick="setLang(L==='he'?'en':'he')">${t.toggle}</button>
+    <h1>${t.title}</h1><p class="sub">${t.sub}</p>
+    ${PERSONAS.map((p, idx) => `
+      <button class="persona" onclick="start(${idx})">
+        <span class="face">${p.face}</span>
+        <span><div class="who">${tr(p.who)}</div><div class="bio">${tr(p.bio)}</div></span>
+      </button>`).join("")}
+    ${t.locked.map(([face, who]) => `
+      <div class="persona locked"><span class="face">${face}</span>
+      <span><div class="who">${who}</div><div class="bio">${t.soon}</div></span></div>`).join("")}`;
+}
+
+function drawStatbar(){
+  $("statbar").innerHTML = Object.entries(STATS).map(([k,s]) =>
+    `<div class="mini">${s.emoji} ${tr(s.label)}<div class="track"><div class="fill" style="width:${stats[k]}%"></div></div></div>`).join("");
+}
+
+function renderList(){
+  $("list").innerHTML = order.map(id => {
+    const c = P.chats[id], s = state[id];
+    return `<div class="chat-item ${open===id?"open":""} ${s.unread?"hasunread":""}" onclick="openChat('${id}')">
+      <span class="av">${c.av}</span>
+      <span class="mid"><div class="cname">${tr(c.name)}</div><div class="preview">${s.typing != null ? `<span class="typ">${s.typing}</span>` : s.last}</div></span>
+      <span class="side"><div class="ctime">${s.time}</div>${s.unread?`<div class="badge">${s.unread}</div>`:""}</span>
+    </div>`;
+  }).join("");
+}
+
+function openChat(id){
+  open = id; state[id].unread = 0;
+  $("game").classList.add("in-chat");
+  $("c-av").textContent = P.chats[id].av;
+  $("c-name").textContent = tr(P.chats[id].name);
+  $("c-sub").textContent = P.chats[id].sub ? tr(P.chats[id].sub) : "";
+  $("placeholder").style.display = "none";
+  $("feed").style.display = "flex";
+  $("footer").style.display = "flex";
+  renderFeed(id);
+  renderList(); renderFooter();
+}
+
+function closeChat(){ open = null; $("game").classList.remove("in-chat"); renderList(); }
+
+function pushMsg(id, html, preview, time){
+  const s = state[id];
+  s.msgs.push(html); s.last = preview; s.time = time;
+  if (open !== id) s.unread++;
+  order = [id, ...order.filter(x => x !== id)];
+  if (open === id) renderFeed(id);
+  renderList();
+}
+
+function renderFooter(){
+  if (!open) return;
+  if (pending && pending.chat === open) {
+    $("footer").innerHTML = "";
+    pending.o.forEach(([label, deltas, cons, reply]) => {
+      const b = document.createElement("button"); b.className = "choice"; b.textContent = tr(label);
+      b.onclick = () => choose(tr(label), deltas, tr(cons), reply);
+      $("footer").appendChild(b);
+    });
+  } else {
+    $("footer").innerHTML = `<div class="fake-input">${T[L].message}</div>`;
+  }
+}
+
+function start(idx){
+  P = PERSONAS[idx];
+  // ponytail: quick biased shuffle, fine at this size; grow the event pool per persona for real variety
+  day = [...P.events].sort(() => Math.random() - .5).slice(0, 12).sort((a,b) => a.t.localeCompare(b.t));
+  day.forEach(e => { e.o = e.o.map((opt, ix) => (e.r && opt.length < 4) ? [...opt, e.r[ix]] : opt).sort(() => Math.random() - .5).slice(0, 3); });
+  stats = { career:50, parenting:50, love:50, social:50, sanity:50 };
+  i = 0; open = null; pending = null;
+  order = Object.keys(P.chats);
+  state = {};
+  for (const id of order) {
+    const f = P.chats[id].flavor;
+    state[id] = { msgs: [], unread: 0, last: f ? tr(f[0]) : "", time: f ? tr(f[1]) : "" };
+  }
+  $("h-face").textContent = P.face;
+  $("h-name").textContent = tr(P.header);
+  $("back").textContent = T[L].back;
+  $("placeholder").innerHTML = T[L].placeholder;
+  document.querySelector(".again").textContent = T[L].again;
+  show("game"); drawStatbar(); renderList();
+  setTimeout(fire, 800);
+}
+
+const HUES = ["#128C7E", "#C2185B", "#7B1FA2", "#E65100", "#1565C0", "#5D4037"];
+const hue = name => HUES[[...name].reduce((a,c) => a + c.charCodeAt(0), 0) % HUES.length];
+
+function inBubble(who, text, t){
+  const sender = who ? `<div class="sender" style="color:${hue(tr(who))}">${tr(who)}</div>` : "";
+  return `<div class="msg in">${sender}${tr(text)}<div class="time">${t}</div></div>`;
+}
+
+function typingHtml(){ return `<div class="msg in"><div class="dots"><i></i><i></i><i></i></div></div>`; }
+
+function renderFeed(id){
+  if (open !== id) return;
+  $("feed").innerHTML = state[id].msgs.join("") + (state[id].typing != null ? typingHtml() : "");
+  $("feed").scrollTop = $("feed").scrollHeight;
+}
+
+function deliver(id, who, html, preview, time, after){
+  const s = state[id];
+  s.typing = (who ? tr(who) + " " : "") + T[L].typing;
+  renderList(); renderFeed(id);
+  setTimeout(() => {
+    s.typing = null;
+    pushMsg(id, html, preview, time);
+    if (after) after();
+  }, 700);
+}
+
+function fire(){
+  if (i >= day.length) return finish();
+  const e = day[i];
+  $("clock").textContent = e.t;
+  const pre = e.pre || [];
+  pre.forEach((m, idx) => setTimeout(() =>
+    deliver(e.chat, m.who, inBubble(m.who, m.text, e.t), tr(m.who) + ": " + tr(m.text), e.t), idx * 1400));
+  setTimeout(() =>
+    deliver(e.chat, e.who, inBubble(e.who, e.text, e.t), (e.who ? tr(e.who) + ": " : "") + tr(e.text), e.t,
+      () => { pending = e; renderFooter(); }), pre.length * 1400);
+}
+
+function choose(label, deltas, cons, reply){
+  const e = pending; pending = null;
+  renderFooter();
+  pushMsg(e.chat, `<div class="msg out">${label}<div class="time">${e.t}</div></div>`, T[L].you + ": " + label, e.t);
+  for (const k in deltas) stats[k] = clamp(stats[k] + deltas[k]);
+  drawStatbar();
+  const stream = [...(reply ? [reply] : []), ...(e.post || [])];
+  stream.forEach((m, idx) => setTimeout(() =>
+    deliver(e.chat, m.who, inBubble(m.who, m.text, e.t), tr(m.who) + ": " + tr(m.text), e.t), 500 + idx * 1400));
+  const tags = Object.entries(deltas).map(([k,v]) => `${STATS[k].emoji} ${tr(STATS[k].label)} ${v>0?"+":""}${v}`).join(" · ");
+  const noteAt = 500 + stream.length * 1400 + 300;
+  setTimeout(() => pushMsg(e.chat, `<div class="note">${cons}<br><b>${tags}</b></div>`, T[L].you + ": " + label, e.t), noteAt);
+  i++;
+  setTimeout(fire, noteAt + 1200);
+}
+
+function finish(){
+  const entries = Object.entries(stats);
+  const best = entries.reduce((a,b) => b[1] > a[1] ? b : a);
+  const worst = entries.reduce((a,b) => b[1] < a[1] ? b : a);
+  const avg = Math.round(entries.reduce((s,[,v]) => s+v, 0) / entries.length);
+  show("end");
+  $("title").textContent = `🏆 ${tr(BEST[best[0]][0])}`;
+  $("verdict").textContent = tr(BEST[best[0]][1]);
+  $("board").innerHTML = entries.map(([k,v]) =>
+    `<div class="row"><span>${STATS[k].emoji} ${tr(STATS[k].label)}</span><div class="track"><div class="fill" data-w="${v}"></div></div><span class="val">${v}</span></div>`).join("");
+  $("total").innerHTML = `${T[L].score} <b>${avg}/100</b>`;
+  $("quips").innerHTML = `${T[L].weak} ${tr(WORST[worst[0]])}`;
+  requestAnimationFrame(() => requestAnimationFrame(() =>
+    document.querySelectorAll("#board .fill").forEach(f => f.style.width = f.dataset.w + "%")));
+}
+
+renderPicker();
+</script>
+</body>
+</html>
