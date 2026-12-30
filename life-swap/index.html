@@ -507,9 +507,12 @@ function openChat(id){
   $("footer").style.display = "flex";
   renderFeed(id);
   renderList(); renderFooter();
+  if (!(history.state && history.state.chat)) history.pushState({chat:1}, "");
 }
 
-function closeChat(){ open = null; $("game").classList.remove("in-chat"); renderList(); }
+function doClose(){ open = null; $("game").classList.remove("in-chat"); renderList(); }
+function closeChat(){ (history.state && history.state.chat) ? history.back() : doClose(); }
+window.addEventListener("popstate", () => { if (open) doClose(); });
 
 function pushMsg(id, html, preview, time){
   const s = state[id];
